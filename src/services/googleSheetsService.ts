@@ -79,13 +79,13 @@ function normalizeSheetDate(value: string | number | undefined): string {
 
   // Sheets may return dates formatted as M/D/YYYY or D/M/YYYY depending on locale.
   // Prefer an unambiguous interpretation; ambiguous values are left unchanged.
-  const slashMatch = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (slashMatch) {
-    const first = Number(slashMatch[1]);
-    const second = Number(slashMatch[2]);
-    const year = slashMatch[3];
-    if (first > 12 && second <= 12) return `${year}-${String(second).padStart(2, '0')}-${String(first).padStart(2, '0')}`;
-    if (second > 12 && first <= 12) return `${year}-${String(first).padStart(2, '0')}-${String(second).padStart(2, '0')}`;
+  const dateParts = text.split('/');
+  if (dateParts.length === 3 && dateParts.every((part) => /^\d+$/.test(part))) {
+    const first = Number(dateParts[0]);
+    const second = Number(dateParts[1]);
+    const year = dateParts[2].length === 4 ? dateParts[2] : '';
+    if (year && first > 12 && second <= 12) return `${year}-${String(second).padStart(2, '0')}-${String(first).padStart(2, '0')}`;
+    if (year && second > 12 && first <= 12) return `${year}-${String(first).padStart(2, '0')}-${String(second).padStart(2, '0')}`;
   }
   return text;
 }
