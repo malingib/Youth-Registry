@@ -1,4 +1,4 @@
-import { CSV_HEADERS, INITIAL_YOUTH_RECORDS, STORAGE_KEY_RECORDS, STORAGE_KEY_WEBHOOK } from '../data/youthOptions';
+import { CSV_HEADERS, STORAGE_KEY_WEBHOOK } from '../data/youthOptions';
 import { BoardingStatus, Gender, LifeStage, YouthRecord } from '../types/youth';
 
 export function calculateAge(dobString: string): number | null {
@@ -270,10 +270,10 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 export function loadStoredRecords(): YouthRecord[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_RECORDS);
-    if (!raw) return INITIAL_YOUTH_RECORDS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed;
-    return INITIAL_YOUTH_RECORDS;
+    return [];
   } catch {
     return INITIAL_YOUTH_RECORDS;
   }
@@ -289,12 +289,6 @@ export function saveStoredRecords(records: YouthRecord[]): void {
 
 export function loadWebhookUrl(): string {
   try {
-    const params = new URLSearchParams(window.location.search);
-    const paramWebhook = params.get('webhook');
-    if (paramWebhook && paramWebhook.trim().startsWith('http')) {
-      localStorage.setItem(STORAGE_KEY_WEBHOOK, paramWebhook.trim());
-      return paramWebhook.trim();
-    }
     return (localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
   } catch {
     return '';
@@ -317,12 +311,6 @@ export function saveWebhookUrl(url: string): void {
 
 export function loadStoredSpreadsheetId(): string {
   try {
-    const params = new URLSearchParams(window.location.search);
-    const paramSheetId = params.get('sheetId');
-    if (paramSheetId && paramSheetId.trim()) {
-      localStorage.setItem('church_youth_google_sheet_id', paramSheetId.trim());
-      return paramSheetId.trim();
-    }
     return (localStorage.getItem('church_youth_google_sheet_id') || '').trim();
   } catch {
     return '';
@@ -363,36 +351,19 @@ export function saveStoredSheetTitle(title: string): void {
   }
 }
 
-export function buildShareableYouthFormUrl(options?: {
-  sheetId?: string;
-  webhookUrl?: string;
-}): string {
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.set('view', 'form');
-    if (options?.sheetId) {
-      url.searchParams.set('sheetId', options.sheetId);
-    }
-    if (options?.webhookUrl) {
-      url.searchParams.set('webhook', options.webhookUrl);
-    }
-    return url.toString();
-  } catch {
-    const base = window.location.href.split('?')[0];
-    const params = new URLSearchParams();
-    params.set('view', 'form');
-    if (options?.sheetId) params.set('sheetId', options.sheetId);
-    if (options?.webhookUrl) params.set('webhook', options.webhookUrl);
-    return `${base}?${params.toString()}`;
-  }
+export function buildShareableYouthFormUrl(): string {
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.searchParams.set('view', 'form');
+  return url.toString();
 }
 
-export function buildShareableWebhookUrl(webhookUrl: string): string {
-  return buildShareableYouthFormUrl({ webhookUrl });
+export function buildShareableWebhookUrl(_webhookUrl: string): string {
+  return buildShareableYouthFormUrl();
 }
 
-export function buildShareableSheetUrl(sheetId: string): string {
-  return buildShareableYouthFormUrl({ sheetId });
+export function buildShareableSheetUrl(_sheetId: string): string {
+  return buildShareableYouthFormUrl();
 }
 
 export function isPublicFormMode(): boolean {
