@@ -267,31 +267,14 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function loadStoredRecords(): YouthRecord[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_RECORDS);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed;
-    return [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveStoredRecords(records: YouthRecord[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(records));
-  } catch {
-    // Ignore storage limits in restricted environments
-  }
-}
-
 export function loadWebhookUrl(): string {
   try {
     const params = new URLSearchParams(window.location.search);
     const sharedWebhook = params.get('webhook');
-    if (sharedWebhook && /^https:\/\//i.test(sharedWebhook)) return sharedWebhook;
+    if (sharedWebhook) {
+      const endpoint = new URL(sharedWebhook);
+      if (endpoint.protocol === 'https:' && endpoint.hostname === 'script.google.com' && endpoint.pathname.includes('/macros/s/') && endpoint.pathname.endsWith('/exec')) return endpoint.toString();
+    }
     return (localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
   } catch {
     return '';
