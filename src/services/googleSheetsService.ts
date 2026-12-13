@@ -222,6 +222,7 @@ export async function updateRecordInSheet(
   spreadsheetId: string,
   sheetTitle: string,
   record: YouthRecord,
+  sheetTitle: string,
   accessToken: string
 ): Promise<void> {
   if (!record.rowNumber || record.rowNumber < 2) {
@@ -254,7 +255,7 @@ export async function deleteRecordFromSheet(
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ requests: [{ deleteDimension: { range: {
-      sheetId: await getSheetId(spreadsheetId, record.rowNumber, accessToken),
+      sheetId: await getSheetId(spreadsheetId, sheetTitle, accessToken),
       dimension: 'ROWS',
       startIndex: record.rowNumber - 1,
       endIndex: record.rowNumber,
@@ -266,13 +267,13 @@ export async function deleteRecordFromSheet(
   }
 }
 
-async function getSheetId(spreadsheetId: string, _rowNumber: number, accessToken: string): Promise<number> {
+async function getSheetId(spreadsheetId: string, sheetTitle: string, accessToken: string): Promise<number> {
   const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties(sheetId,title)`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) throw new Error('Unable to identify the Google Sheet tab.');
   const data = await res.json();
-  const match = (data.sheets || []).find((item: { properties?: { title?: string } }) => item.properties?.title);
+  const match = (data.sheets || []).find((item: { properties?: { title?: string } }) => item.properties?.title === sheetTitle);
   const sheetId = match?.properties?.sheetId;
   if (typeof sheetId !== 'number') throw new Error('Google Sheet tab was not found.');
   return sheetId;
