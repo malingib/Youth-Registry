@@ -392,7 +392,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                 Thank You, {submittedRecord.fullName}!
               </h2>
               <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                Your youth registration details have been submitted directly to the church database. We are excited to welcome you into fellowship!
+                {syncOutcome === 'synced' ? 'Your registration has been saved to the church Google Sheet. We are excited to welcome you into fellowship!' : 'Your form was sent, but this browser cannot verify that the church Google Sheet received it. Please contact the church if you need confirmation.'}
               </p>
             </div>
 
@@ -402,7 +402,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
                   Prayer &amp; Mentorship
                 </span>
                 <p className="text-xs text-indigo-950 leading-relaxed">
-                  Our youth pastoral leadership has received your prayer note. A leader will connect with you confidentially via{' '}
+                  Your prayer and mentorship note was included in the form. A leader can follow up via{' '}
                   <span className="font-semibold text-indigo-900">
                     {submittedRecord.contactMethod || 'WhatsApp'}
                   </span>
