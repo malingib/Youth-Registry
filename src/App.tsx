@@ -130,9 +130,7 @@ export default function App() {
     throw new Error('CSV import is disabled until records can be written directly to Google Sheets.');
   };
 
-  const handleRestoreSampleData = () => {
-    // Sample records are intentionally not inserted into the live registry.
-  };
+  const handleRestoreSampleData = () => {};
 
   const startNewRegistration = () => {
     setEditingRecord(null);
