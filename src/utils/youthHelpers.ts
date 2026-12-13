@@ -1,4 +1,4 @@
-import { CSV_HEADERS, STORAGE_KEY_RECORDS, STORAGE_KEY_WEBHOOK } from '../data/youthOptions';
+import { CSV_HEADERS, STORAGE_KEY_WEBHOOK } from '../data/youthOptions';
 import { BoardingStatus, Gender, LifeStage, YouthRecord } from '../types/youth';
 
 export function calculateAge(dobString: string): number | null {
