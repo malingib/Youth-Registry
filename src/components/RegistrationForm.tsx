@@ -338,8 +338,8 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
       setIsSubmitting(true);
       try {
         if (editingRecord) {
-          await updateRecordInSheet(spreadsheetId, sheetTitle || 'Youth Database', record, activeToken);
           record.rowNumber = editingRecord.rowNumber;
+          await updateRecordInSheet(spreadsheetId, sheetTitle || 'Youth Database', record, activeToken);
         } else {
           const result = await appendRecordToSheet(spreadsheetId, sheetTitle || 'Youth Database', record, activeToken);
           const match = result.updatedRange.match(/![A-Z]+(\\d+)/);
