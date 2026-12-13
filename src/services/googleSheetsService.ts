@@ -222,7 +222,6 @@ export async function updateRecordInSheet(
   spreadsheetId: string,
   sheetTitle: string,
   record: YouthRecord,
-  sheetTitle: string,
   accessToken: string
 ): Promise<void> {
   if (!record.rowNumber || record.rowNumber < 2) {
@@ -245,6 +244,7 @@ export async function updateRecordInSheet(
 
 export async function deleteRecordFromSheet(
   spreadsheetId: string,
+  sheetTitle: string,
   record: YouthRecord,
   accessToken: string
 ): Promise<void> {
