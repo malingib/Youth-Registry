@@ -71,7 +71,7 @@ function normalizeSheetDate(value: string | number | undefined): string {
   }
 
   const text = String(value).trim();
-  const isoMatch = text.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+  const isoMatch = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (isoMatch) {
     const [, year, month, day] = isoMatch;
     return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
@@ -79,7 +79,7 @@ function normalizeSheetDate(value: string | number | undefined): string {
 
   // Sheets may return dates formatted as M/D/YYYY or D/M/YYYY depending on locale.
   // Prefer an unambiguous interpretation; ambiguous values are left unchanged.
-  const slashMatch = text.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);
+  const slashMatch = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (slashMatch) {
     const first = Number(slashMatch[1]);
     const second = Number(slashMatch[2]);
@@ -92,7 +92,7 @@ function normalizeSheetDate(value: string | number | undefined): string {
 
 /** Store valid ISO dates as Sheets date serials when using valueInputOption=RAW. */
 function toSheetDateValue(value: string): string | number {
-  const match = value.trim().match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return value.trim();
   const year = Number(match[1]);
   const month = Number(match[2]);
