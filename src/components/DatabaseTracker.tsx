@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -11,7 +11,6 @@ import {
   RotateCcw,
   Search,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import { FORM_OPTIONS, LIFE_STAGE_OPTIONS } from '../data/youthOptions';
@@ -21,7 +20,6 @@ import {
   copyToClipboard,
   exportRecordsToCsv,
   getEffectiveAge,
-  parseCsvToRecords,
 } from '../utils/youthHelpers';
 
 interface DatabaseTrackerProps {
@@ -31,8 +29,6 @@ interface DatabaseTrackerProps {
   accessToken: string | null;
   onEditRecord: (record: YouthRecord) => void;
   onDeleteRecord: (id: string) => Promise<void>;
-  onImportRecords: (imported: YouthRecord[], mode: 'merge' | 'replace') => void;
-  onRestoreSampleData: () => void;
   onNewRegistration: () => void;
   onOpenSyncSettings: () => void;
   onSyncFromSheet?: () => Promise<void>;
@@ -53,8 +49,6 @@ export const DatabaseTracker: React.FC<DatabaseTrackerProps> = ({
   accessToken,
   onEditRecord,
   onDeleteRecord,
-  onImportRecords,
-  onRestoreSampleData,
   onNewRegistration,
   onOpenSyncSettings,
   onSyncFromSheet,
@@ -70,7 +64,6 @@ export const DatabaseTracker: React.FC<DatabaseTrackerProps> = ({
   const [statusNote, setStatusNote] = useState<{ text: string; tone: 'success' | 'error' } | null>(
     null
   );
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const metrics = useMemo(() => {
     let teensCount = 0;
@@ -172,33 +165,6 @@ export const DatabaseTracker: React.FC<DatabaseTrackerProps> = ({
     });
   };
 
-  const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed = parseCsvToRecords(text);
-      if (parsed.length === 0) {
-        setStatusNote({
-          text: 'No valid youth records were found in the selected CSV file.',
-          tone: 'error',
-        });
-      } else {
-        onImportRecords(parsed, 'merge');
-        setStatusNote({
-          text: `Imported ${parsed.length} youth record${parsed.length === 1 ? '' : 's'} from ${file.name}.`,
-          tone: 'success',
-        });
-      }
-    } catch {
-      setStatusNote({
-        text: 'Unable to read that CSV file. Ensure it matches the 30-column tracker format.',
-        tone: 'error',
-      });
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
 
   const handleCopyTsv = async (record: YouthRecord) => {
     const ok = await copyToClipboard(buildTsvRow(record));
@@ -285,13 +251,7 @@ export const DatabaseTracker: React.FC<DatabaseTrackerProps> = ({
             </button>
           )}
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,text/csv"
-            onChange={handleCsvUpload}
-            className="hidden"
-          />
+
 
           <button
             type="button"
