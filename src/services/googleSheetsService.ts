@@ -101,6 +101,7 @@ export async function readRecordsFromSheet(
 
       return {
         id: `gsheet-${spreadsheetId}-${index}-${fullName.toLowerCase().replace(/\s+/g, '-')}`,
+        rowNumber: index + 2,
         timestamp: get(0) || formatCurrentTimestamp(),
         fullName,
         dob,
@@ -139,14 +140,14 @@ export async function readRecordsFromSheet(
 
 export function formatRecordForSheet(record: YouthRecord): (string | number)[] {
   const sanitize = (val: string | undefined) => String(val || '').trim();
-  // Using dynamic indirect DATEDIF so column D calculates age automatically for any row
-  const ageFormula = '=IF(ISBLANK(INDIRECT("C"&ROW())),"",DATEDIF(INDIRECT("C"&ROW()),TODAY(),"Y"))';
+  // Store every user-supplied value literally; do not execute spreadsheet formulas.
+  const ageValue = record.age || '';
 
   return [
     sanitize(record.timestamp) || formatCurrentTimestamp(),
     sanitize(record.fullName),
     sanitize(record.dob),
-    ageFormula,
+    ageValue,
     sanitize(record.gender),
     sanitize(record.placeOfBirth),
     sanitize(record.residentialArea),
@@ -186,7 +187,7 @@ export async function appendRecordToSheet(
   const rowValues = formatRecordForSheet(record);
 
   const res = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     {
       method: 'POST',
       headers: {
@@ -214,6 +215,67 @@ export async function appendRecordToSheet(
     updatedRange: result.updates?.updatedRange || '',
     updatedRows: result.updates?.updatedRows || 1,
   };
+}
+
+
+export async function updateRecordInSheet(
+  spreadsheetId: string,
+  sheetTitle: string,
+  record: YouthRecord,
+  accessToken: string
+): Promise<void> {
+  if (!record.rowNumber || record.rowNumber < 2) {
+    throw new Error('This record has no valid Google Sheets row. Sync the sheet and try again.');
+  }
+  const range = `${encodeURIComponent(sheetTitle)}!A${record.rowNumber}:AD${record.rowNumber}`;
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}?valueInputOption=RAW`,
+    {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ majorDimension: 'ROWS', values: [formatRecordForSheet(record)] }),
+    }
+  );
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.error?.message || `Failed to update Google Sheet row (${res.status})`);
+  }
+}
+
+export async function deleteRecordFromSheet(
+  spreadsheetId: string,
+  record: YouthRecord,
+  accessToken: string
+): Promise<void> {
+  if (!record.rowNumber || record.rowNumber < 2) {
+    throw new Error('This record has no valid Google Sheets row. Sync the sheet and try again.');
+  }
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}:batchUpdate`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requests: [{ deleteDimension: { range: {
+      sheetId: await getSheetId(spreadsheetId, record.rowNumber, accessToken),
+      dimension: 'ROWS',
+      startIndex: record.rowNumber - 1,
+      endIndex: record.rowNumber,
+    } } }] }),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.error?.message || `Failed to delete Google Sheet row (${res.status})`);
+  }
+}
+
+async function getSheetId(spreadsheetId: string, _rowNumber: number, accessToken: string): Promise<number> {
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties(sheetId,title)`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) throw new Error('Unable to identify the Google Sheet tab.');
+  const data = await res.json();
+  const match = (data.sheets || []).find((item: { properties?: { title?: string } }) => item.properties?.title);
+  const sheetId = match?.properties?.sheetId;
+  if (typeof sheetId !== 'number') throw new Error('Google Sheet tab was not found.');
+  return sheetId;
 }
 
 export async function createNewDatabaseSpreadsheet(
