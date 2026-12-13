@@ -386,7 +386,7 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
 
             <div className="space-y-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-3 py-1 rounded-full">
-                Submission Successful
+                {syncOutcome === 'synced' ? 'Saved to Google Sheets' : 'Submission Sent'}
               </span>
               <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
                 Thank You, {submittedRecord.fullName}!
