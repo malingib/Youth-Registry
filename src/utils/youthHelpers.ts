@@ -275,7 +275,7 @@ export function loadStoredRecords(): YouthRecord[] {
     if (Array.isArray(parsed)) return parsed;
     return [];
   } catch {
-    return INITIAL_YOUTH_RECORDS;
+    return [];
   }
 }
 
@@ -362,7 +362,7 @@ export function buildShareableYouthFormUrl(options?: { webhookUrl?: string }): s
   return url.toString();
 }
 
-export function buildShareableWebhookUrl(_webhookUrl: string): string {
+export function buildShareableWebhookUrl(webhookUrl: string): string {
   return buildShareableYouthFormUrl({ webhookUrl });
 }
 
