@@ -1,4 +1,4 @@
-import { CSV_HEADERS, STORAGE_KEY_WEBHOOK } from '../data/youthOptions';
+import { CSV_HEADERS, STORAGE_KEY_RECORDS, STORAGE_KEY_WEBHOOK } from '../data/youthOptions';
 import { BoardingStatus, Gender, LifeStage, YouthRecord } from '../types/youth';
 
 export function calculateAge(dobString: string): number | null {
@@ -289,6 +289,9 @@ export function saveStoredRecords(records: YouthRecord[]): void {
 
 export function loadWebhookUrl(): string {
   try {
+    const params = new URLSearchParams(window.location.search);
+    const sharedWebhook = params.get('webhook');
+    if (sharedWebhook && /^https:\/\//i.test(sharedWebhook)) return sharedWebhook;
     return (localStorage.getItem(STORAGE_KEY_WEBHOOK) || '').trim();
   } catch {
     return '';
@@ -351,15 +354,16 @@ export function saveStoredSheetTitle(title: string): void {
   }
 }
 
-export function buildShareableYouthFormUrl(): string {
+export function buildShareableYouthFormUrl(options?: { webhookUrl?: string }): string {
   const url = new URL(window.location.href);
   url.search = '';
   url.searchParams.set('view', 'form');
+  if (options?.webhookUrl) url.searchParams.set('webhook', options.webhookUrl);
   return url.toString();
 }
 
 export function buildShareableWebhookUrl(_webhookUrl: string): string {
-  return buildShareableYouthFormUrl();
+  return buildShareableYouthFormUrl({ webhookUrl });
 }
 
 export function buildShareableSheetUrl(_sheetId: string): string {
