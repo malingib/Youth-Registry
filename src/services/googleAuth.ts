@@ -1,7 +1,8 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
-  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   User,
@@ -20,44 +21,59 @@ export const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 SCOPES.forEach((scope) => provider.addScope(scope));
 
-let isSigningIn = false;
 let cachedAccessToken: string | null = sessionStorage.getItem('church_google_access_token');
+
+// Resolve the OAuth redirect before attaching the auth listener so the Sheets
+// access token is available when the signed-in user is first reported.
+const redirectResultPromise = getRedirectResult(auth)
+  .then((result) => {
+    if (!result) return;
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error('Google sign-in completed without a Google Sheets access token.');
+    }
+    cachedAccessToken = credential.accessToken;
+    sessionStorage.setItem('church_google_access_token', cachedAccessToken);
+  })
+  .catch((error: unknown) => {
+    console.error('Google redirect sign-in error:', error);
+  });
 
 export const initAuth = (
   onAuthSuccess?: (user: User, token: string | null) => void,
   onAuthFailure?: () => void
 ) => {
-  return onAuthStateChanged(auth, async (user: User | null) => {
-    if (user) {
-      if (!cachedAccessToken) {
+  let unsubscribe: (() => void) | undefined;
+  let isActive = true;
+
+  void redirectResultPromise.finally(() => {
+    if (!isActive) return;
+    unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
+      if (user) {
         cachedAccessToken = sessionStorage.getItem('church_google_access_token');
+        if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
+      } else {
+        cachedAccessToken = null;
+        sessionStorage.removeItem('church_google_access_token');
+        if (onAuthFailure) onAuthFailure();
       }
-      if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
-    } else {
-      cachedAccessToken = null;
-      sessionStorage.removeItem('church_google_access_token');
-      if (onAuthFailure) onAuthFailure();
-    }
+    });
   });
+
+  return () => {
+    isActive = false;
+    unsubscribe?.();
+  };
 };
 
-export const googleSignIn = async (): Promise<{ user: User; accessToken: string } | null> => {
+export const googleSignIn = async (): Promise<void> => {
   try {
-    isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new Error('Failed to obtain Google access token for Google Sheets');
-    }
-
-    cachedAccessToken = credential.accessToken;
-    sessionStorage.setItem('church_google_access_token', cachedAccessToken);
-    return { user: result.user, accessToken: cachedAccessToken };
+    // Redirect avoids popup window.closed / COOP messaging issues and works
+    // consistently across browsers that restrict third-party popup behavior.
+    await signInWithRedirect(auth, provider);
   } catch (error: unknown) {
-    console.error('Google sign-in error:', error);
+    console.error('Google sign-in redirect error:', error);
     throw error;
-  } finally {
-    isSigningIn = false;
   }
 };
 
