@@ -62,6 +62,48 @@ function quoteSheetRange(sheetTitle: string, cells: string): string {
   return `'${safeTitle}'!${cells}`;
 }
 
+/** Convert a Google Sheets date serial or a supported date string to the app's YYYY-MM-DD value. */
+function normalizeSheetDate(value: string | number | undefined): string {
+  if (value === undefined || value === null || value === '') return '';
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const date = new Date(Date.UTC(1899, 11, 30) + Math.round(value) * 86400000);
+    return date.toISOString().slice(0, 10);
+  }
+
+  const text = String(value).trim();
+  const isoMatch = text.match(/^(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+  if (isoMatch) {
+    const [, year, month, day] = isoMatch;
+    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  }
+
+  // Sheets may return dates formatted as M/D/YYYY or D/M/YYYY depending on locale.
+  // Prefer an unambiguous interpretation; ambiguous values are left unchanged.
+  const slashMatch = text.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);
+  if (slashMatch) {
+    const first = Number(slashMatch[1]);
+    const second = Number(slashMatch[2]);
+    const year = slashMatch[3];
+    if (first > 12 && second <= 12) return `${year}-${String(second).padStart(2, '0')}-${String(first).padStart(2, '0')}`;
+    if (second > 12 && first <= 12) return `${year}-${String(first).padStart(2, '0')}-${String(second).padStart(2, '0')}`;
+  }
+  return text;
+}
+
+/** Store valid ISO dates as Sheets date serials when using valueInputOption=RAW. */
+function toSheetDateValue(value: string): string | number {
+  const match = value.trim().match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+  if (!match) return value.trim();
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return value.trim();
+  }
+  return Math.floor(date.getTime() / 86400000) + 25569;
+}
+
 export async function readRecordsFromSheet(
   spreadsheetId: string,
   sheetTitle: string,
@@ -69,7 +111,7 @@ export async function readRecordsFromSheet(
 ): Promise<YouthRecord[]> {
   const range = encodeURIComponent(quoteSheetRange(sheetTitle, 'A2:AD'));
   const res = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}?valueRenderOption=UNFORMATTED_VALUE`,
     {
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -91,7 +133,7 @@ export async function readRecordsFromSheet(
       const fullName = get(1);
       if (!fullName) return null;
 
-      const dob = get(2);
+      const dob = normalizeSheetDate(row[2]);
       const computedAge = calculateAge(dob);
       const rawAge = get(3);
       const age = computedAge !== null ? String(computedAge) : rawAge;
@@ -151,7 +193,7 @@ export function formatRecordForSheet(record: YouthRecord): (string | number)[] {
   return [
     sanitize(record.timestamp) || formatCurrentTimestamp(),
     sanitize(record.fullName),
-    sanitize(record.dob),
+    toSheetDateValue(record.dob),
     ageValue,
     sanitize(record.gender),
     sanitize(record.placeOfBirth),
