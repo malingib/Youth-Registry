@@ -272,7 +272,6 @@ export const SheetSyncModal: React.FC<SheetSyncModalProps> = ({
   };
 
   const shareableFormUrl = buildShareableYouthFormUrl({
-    sheetId: spreadsheetId || extractSpreadsheetId(sheetInput) || undefined,
     webhookUrl: webhookUrl || undefined,
   });
 
