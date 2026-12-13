@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
-import { Check, Eye, RefreshCw, Share2, UserPlus } from 'lucide-react';
+import { Check, Eye, RefreshCw, Share2 } from 'lucide-react';
 import { DatabaseTracker } from './components/DatabaseTracker';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { MinistryInsights } from './components/MinistryInsights';
 import { RegistrationForm } from './components/RegistrationForm';
 import { SheetSyncModal } from './components/SheetSyncModal';
-import { INITIAL_YOUTH_RECORDS } from './data/youthOptions';
+
 import { googleSignIn, initAuth, logout } from './services/googleAuth';
-import { appendRecordToSheet, readRecordsFromSheet } from './services/googleSheetsService';
+import { deleteRecordFromSheet, readRecordsFromSheet } from './services/googleSheetsService';
 import { AppView, YouthRecord } from './types/youth';
 import {
   buildShareableYouthFormUrl,
   copyToClipboard,
-  formatCurrentTimestamp,
   isPublicFormMode,
   loadStoredSheetTitle,
   loadStoredSpreadsheetId,
@@ -25,7 +24,7 @@ import {
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('register');
-  const [records, setRecords] = useState<YouthRecord[]>(() => INITIAL_YOUTH_RECORDS);
+  const [records, setRecords] = useState<YouthRecord[]>([]);
   const [spreadsheetId, setSpreadsheetId] = useState<string>(() => loadStoredSpreadsheetId());
   const [sheetTitle, setSheetTitle] = useState<string>(() => loadStoredSheetTitle());
   const [webhookUrl, setWebhookUrl] = useState<string>(() => loadWebhookUrl());
@@ -35,7 +34,6 @@ export default function App() {
   const [isPublicMode, setIsPublicMode] = useState<boolean>(() => isPublicFormMode());
   const [copiedPublicLink, setCopiedPublicLink] = useState(false);
   const [isResyncing, setIsResyncing] = useState(false);
-  const [isAddingTestYouth, setIsAddingTestYouth] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -66,9 +64,7 @@ export default function App() {
         sheetTitle || 'Youth Database',
         token
       );
-      if (sheetRows.length > 0) {
-        setRecords(sheetRows);
-      }
+      setRecords(sheetRows);
     } catch {
       // Ignore network errors
     }
@@ -90,66 +86,6 @@ export default function App() {
     } finally {
       setIsResyncing(false);
     }
-  };
-
-  const handleAddTestYouth = async () => {
-    setIsAddingTestYouth(true);
-    const rand = Math.floor(Math.random() * 900 + 100);
-    const testRecord: YouthRecord = {
-      id: `test-youth-${Date.now()}`,
-      timestamp: formatCurrentTimestamp(),
-      fullName: `Test Youth ${rand}`,
-      dob: '2008-05-20',
-      age: '18',
-      gender: rand % 2 === 0 ? 'Male' : 'Female',
-      placeOfBirth: 'Nairobi',
-      residentialArea: 'Kilimani, Nairobi',
-      whatsappPhone: `+254 7${rand} ${rand} 345`,
-      email: `test.youth${rand}@example.com`,
-      lifeStage: 'High School / Secondary',
-      schoolName: 'Alliance High School',
-      formOrYear: 'Form 3',
-      courseName: 'KCSE Curriculum',
-      boardingStatus: 'Yes',
-      employmentStatus: 'Not Applicable',
-      workplace: 'N/A',
-      workingDays: 'N/A',
-      workingHours: 'N/A',
-      fellowshipTimes: 'Saturdays 2:00 PM - 5:00 PM',
-      attendanceLength: '6 months – 2 years',
-      baptizedStatus: 'Yes',
-      ministries: 'Media & Tech, Teens Ministry',
-      talents: 'Guitar, Coding, Public Speaking',
-      guardianName: 'Grace Muye',
-      guardianRelationship: 'Mother',
-      guardianPhone: '+254 722 555 666',
-      medicalNotes: 'None',
-      topics: 'Faith & Apologetics, Career Wisdom',
-      prayerMentorship: 'Spiritual growth and mentorship',
-      contactMethod: 'WhatsApp',
-      syncStatus: 'local',
-    };
-
-    try {
-      if (spreadsheetId && accessToken) {
-        await appendRecordToSheet(spreadsheetId, sheetTitle || 'Youth Database', testRecord, accessToken);
-        testRecord.syncStatus = 'synced';
-      } else if (webhookUrl) {
-        await fetch(webhookUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(testRecord),
-        });
-        testRecord.syncStatus = 'synced';
-      }
-    } catch {
-      // Ignore
-    }
-
-    setRecords((prev) => [testRecord, ...prev]);
-    setIsAddingTestYouth(false);
-    setActiveView('database');
   };
 
   const handleSaveSpreadsheetConfig = (id: string, title: string) => {
@@ -182,36 +118,20 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDeleteRecord = (id: string) => {
-    setRecords((prev) => prev.filter((r) => r.id !== id));
+  const handleDeleteRecord = async (id: string) => {
+    const record = records.find((item) => item.id === id);
+    const token = accessToken || sessionStorage.getItem('church_google_access_token');
+    if (!record || !spreadsheetId || !token) throw new Error('Connect Google Sheets and sign in before deleting records.');
+    await deleteRecordFromSheet(spreadsheetId, record, token);
+    await handleSyncFromSheet();
   };
 
-  const handleImportRecords = (imported: YouthRecord[], mode: 'merge' | 'replace') => {
-    if (mode === 'replace') {
-      setRecords(imported);
-      return;
-    }
-    setRecords((prev) => {
-      const existingKeys = new Set(
-        prev.map((r) => `${r.fullName.toLowerCase()}::${r.dob}`)
-      );
-      const uniqueNew = imported.filter(
-        (item) => !existingKeys.has(`${item.fullName.toLowerCase()}::${item.dob}`)
-      );
-      return [...uniqueNew, ...prev];
-    });
+  const handleImportRecords = (_imported: YouthRecord[], _mode: 'merge' | 'replace') => {
+    throw new Error('CSV import is disabled until records can be written directly to Google Sheets.');
   };
 
   const handleRestoreSampleData = () => {
-    setRecords((prev) => {
-      const existingKeys = new Set(
-        prev.map((r) => `${r.fullName.toLowerCase()}::${r.dob}`)
-      );
-      const missingSamples = INITIAL_YOUTH_RECORDS.filter(
-        (s) => !existingKeys.has(`${s.fullName.toLowerCase()}::${s.dob}`)
-      );
-      return [...prev, ...missingSamples];
-    });
+    // Sample records are intentionally not inserted into the live registry.
   };
 
   const startNewRegistration = () => {
@@ -229,10 +149,7 @@ export default function App() {
   };
 
   const handleCopyPublicLink = async () => {
-    const url = buildShareableYouthFormUrl({
-      sheetId: spreadsheetId || undefined,
-      webhookUrl: webhookUrl || undefined,
-    });
+    const url = buildShareableYouthFormUrl();
     const ok = await copyToClipboard(url);
     if (ok) {
       setCopiedPublicLink(true);
@@ -385,18 +302,6 @@ export default function App() {
                 <span>{isResyncing ? 'Syncing...' : 'Resync'}</span>
               </button>
             )}
-
-            {/* Add Test Youth Button */}
-            <button
-              type="button"
-              onClick={handleAddTestYouth}
-              disabled={isAddingTestYouth}
-              title="Add a test youth record and push straight to online sheet"
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>{isAddingTestYouth ? 'Adding...' : '+ Test Youth'}</span>
-            </button>
 
             {/* Shareable Public Form Link Button */}
             <button
