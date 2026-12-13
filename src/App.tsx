@@ -65,8 +65,8 @@ export default function App() {
         token
       );
       setRecords(sheetRows);
-    } catch {
-      // Ignore network errors
+    } catch (error) {
+      throw error;
     }
   }, [spreadsheetId, sheetTitle, accessToken]);
 
@@ -149,7 +149,7 @@ export default function App() {
   };
 
   const handleCopyPublicLink = async () => {
-    const url = buildShareableYouthFormUrl();
+    const url = buildShareableYouthFormUrl({ webhookUrl: webhookUrl || undefined });
     const ok = await copyToClipboard(url);
     if (ok) {
       setCopiedPublicLink(true);
