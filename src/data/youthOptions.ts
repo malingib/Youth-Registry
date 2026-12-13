@@ -195,7 +195,7 @@ export const APPS_SCRIPT_CODE = `function doPost(e) {
     // Prevent submitted text from being interpreted as a spreadsheet formula.
     var safeText = function(value) {
       var text = String(value == null ? '' : value);
-      return /^[=+\\-@]/.test(text) ? "'" + text : text;
+      return /^[-=+@]/.test(text) ? "'" + text : text;
     };
 
     // Find next empty row based on Column B (Full Name) so pre-filled Age formulas don't cause gaps
