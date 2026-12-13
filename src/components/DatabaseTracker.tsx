@@ -30,7 +30,7 @@ interface DatabaseTrackerProps {
   sheetTitle: string;
   accessToken: string | null;
   onEditRecord: (record: YouthRecord) => void;
-  onDeleteRecord: (id: string) => void;
+  onDeleteRecord: (id: string) => Promise<void>;
   onImportRecords: (imported: YouthRecord[], mode: 'merge' | 'replace') => void;
   onRestoreSampleData: () => void;
   onNewRegistration: () => void;
@@ -441,7 +441,7 @@ export const DatabaseTracker: React.FC<DatabaseTrackerProps> = ({
         <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
           <h2 className="text-lg font-semibold text-slate-900">No Youth Records Yet</h2>
           <p className="text-sm text-slate-500 max-w-md mx-auto">
-            Register a new youth member, import a 30-column CSV file, or restore the sample church youth records.
+            Connect Google Sheets, then register a new youth member. The spreadsheet is the only data store.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
@@ -452,13 +452,7 @@ export const DatabaseTracker: React.FC<DatabaseTrackerProps> = ({
               <Plus className="w-4 h-4" />
               <span>Register First Youth</span>
             </button>
-            <button
-              type="button"
-              onClick={onRestoreSampleData}
-              className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors cursor-pointer"
-            >
-              Restore Sample Records
-            </button>
+
           </div>
         </div>
       ) : filteredRecords.length === 0 ? (
@@ -810,10 +804,15 @@ export const DatabaseTracker: React.FC<DatabaseTrackerProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      onDeleteRecord(selectedRecord.id);
-                      setSelectedRecord(null);
-                      setConfirmDeleteId(null);
+                    onClick={async () => {
+                      try {
+                        await onDeleteRecord(selectedRecord.id);
+                        setSelectedRecord(null);
+                        setConfirmDeleteId(null);
+                        setStatusNote({ text: 'Record deleted from Google Sheets.', tone: 'success' });
+                      } catch (error) {
+                        setStatusNote({ text: error instanceof Error ? error.message : 'Unable to delete record.', tone: 'error' });
+                      }
                     }}
                     className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
                   >
