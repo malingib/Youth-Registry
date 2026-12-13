@@ -1,6 +1,5 @@
 import { LifeStage, SectionNumber, YouthFormDraft, YouthRecord } from '../types/youth';
 
-export const STORAGE_KEY_RECORDS = 'church_youth_database_records_v1';
 export const STORAGE_KEY_WEBHOOK = 'church_youth_sheet_webhook_url';
 export const STORAGE_KEY_SPREADSHEET_ID = 'church_youth_google_sheet_id';
 export const STORAGE_KEY_SHEET_TITLE = 'church_youth_google_sheet_title';
