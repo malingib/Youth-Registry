@@ -46,6 +46,8 @@ export interface YouthRecord {
   topics: string;
   prayerMentorship: string;
   contactMethod: string;
+  /** Actual Google Sheets row number (header is row 1). */
+  rowNumber?: number;
   syncStatus?: 'local' | 'synced' | 'offline';
 }
 
