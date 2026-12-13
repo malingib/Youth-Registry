@@ -319,7 +319,7 @@ export async function createNewDatabaseSpreadsheet(
   // Step 2: Write headers to A1:AD1
   const headerValues = [Array.from(CSV_HEADERS)];
   await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/'Youth Database'!A1:AD1?valueInputOption=USER_ENTERED`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/'Youth Database'!A1:AD1?valueInputOption=RAW`,
     {
       method: 'PUT',
       headers: {
@@ -336,7 +336,7 @@ export async function createNewDatabaseSpreadsheet(
   if (initialRecords.length > 0) {
     const dataRows = initialRecords.map((r) => formatRecordForSheet(r));
     await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/'Youth Database'!A2:AD:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/'Youth Database'!A2:AD:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
       {
         method: 'POST',
         headers: {
