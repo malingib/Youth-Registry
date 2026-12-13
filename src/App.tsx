@@ -122,7 +122,7 @@ export default function App() {
     const record = records.find((item) => item.id === id);
     const token = accessToken || sessionStorage.getItem('church_google_access_token');
     if (!record || !spreadsheetId || !token) throw new Error('Connect Google Sheets and sign in before deleting records.');
-    await deleteRecordFromSheet(spreadsheetId, record, token);
+    await deleteRecordFromSheet(spreadsheetId, sheetTitle || 'Youth Database', record, token);
     await handleSyncFromSheet();
   };
 
