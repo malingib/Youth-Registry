@@ -12,7 +12,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { appendRecordToSheet } from '../services/googleSheetsService';
+import { appendRecordToSheet, updateRecordInSheet } from '../services/googleSheetsService';
 import { googleSignIn } from '../services/googleAuth';
 import {
   ALL_SECTIONS,
@@ -307,72 +307,52 @@ export const RegistrationForm: React.FC<RegistrationFormProps> = ({
     setSyncError('');
 
     if (isPublicView) {
-      if (webhookUrl) {
-        setIsSubmitting(true);
-        try {
-          await fetch(webhookUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(record),
-          });
-          outcome = 'synced';
-          record.syncStatus = 'synced';
-        } catch {
-          outcome = 'local';
-          record.syncStatus = 'local';
-        } finally {
-          setIsSubmitting(false);
-        }
-      } else {
-        outcome = 'local';
-        record.syncStatus = 'local';
+      if (!webhookUrl) {
+        setSyncError('Registration is not available yet. Please contact the church administrator.');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(record),
+        });
+        // no-cors returns an opaque response; delivery cannot be confirmed by the browser.
+        outcome = 'offline';
+        record.syncStatus = 'offline';
+      } catch (err: unknown) {
+        setSyncError(err instanceof Error ? err.message : String(err));
+        setIsSubmitting(false);
+        return;
+      } finally {
+        setIsSubmitting(false);
       }
     } else {
-      if (spreadsheetId && !editingRecord) {
-        setIsSubmitting(true);
-        try {
-          let activeToken = accessToken || sessionStorage.getItem('church_google_access_token');
-          if (activeToken) {
-            await appendRecordToSheet(
-              spreadsheetId,
-              sheetTitle || 'Youth Database',
-              record,
-              activeToken
-            );
-            outcome = 'synced';
-            record.syncStatus = 'synced';
-          } else {
-            outcome = 'local';
-            record.syncStatus = 'local';
-          }
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          setSyncError(msg);
-          outcome = 'offline';
-          record.syncStatus = 'offline';
-        } finally {
-          setIsSubmitting(false);
+      const activeToken = accessToken || sessionStorage.getItem('church_google_access_token');
+      if (!spreadsheetId || !activeToken) {
+        setSyncError('Connect Google Sheets and sign in before saving. No local-only records are stored.');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        if (editingRecord) {
+          await updateRecordInSheet(spreadsheetId, sheetTitle || 'Youth Database', record, activeToken);
+          record.rowNumber = editingRecord.rowNumber;
+        } else {
+          const result = await appendRecordToSheet(spreadsheetId, sheetTitle || 'Youth Database', record, activeToken);
+          const match = result.updatedRange.match(/![A-Z]+(\\d+)/);
+          if (match) record.rowNumber = Number(match[1]);
         }
-      } else if (webhookUrl && !editingRecord) {
-        setIsSubmitting(true);
-        try {
-          await fetch(webhookUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(record),
-          });
-          outcome = 'synced';
-          record.syncStatus = 'synced';
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          setSyncError(msg);
-          outcome = 'offline';
-          record.syncStatus = 'offline';
-        } finally {
-          setIsSubmitting(false);
-        }
+        outcome = 'synced';
+        record.syncStatus = 'synced';
+      } catch (err: unknown) {
+        setSyncError(err instanceof Error ? err.message : String(err));
+        setIsSubmitting(false);
+        return;
+      } finally {
+        setIsSubmitting(false);
       }
     }
 
