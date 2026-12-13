@@ -126,12 +126,6 @@ export default function App() {
     await handleSyncFromSheet();
   };
 
-  const handleImportRecords = (_imported: YouthRecord[], _mode: 'merge' | 'replace') => {
-    throw new Error('CSV import is disabled until records can be written directly to Google Sheets.');
-  };
-
-  const handleRestoreSampleData = () => {};
-
   const startNewRegistration = () => {
     setEditingRecord(null);
     setActiveView('register');
@@ -384,8 +378,6 @@ export default function App() {
             accessToken={accessToken}
             onEditRecord={handleEditRecord}
             onDeleteRecord={handleDeleteRecord}
-            onImportRecords={handleImportRecords}
-            onRestoreSampleData={handleRestoreSampleData}
             onNewRegistration={startNewRegistration}
             onOpenSyncSettings={() => setIsSyncModalOpen(true)}
             onSyncFromSheet={handleSyncFromSheet}
