@@ -198,15 +198,8 @@ export const APPS_SCRIPT_CODE = `function doPost(e) {
       return /^[-=+@]/.test(text) ? "'" + text : text;
     };
 
-    // Find next empty row based on Column B (Full Name) so pre-filled Age formulas don't cause gaps
-    var colB = sheet.getRange('B:B').getValues();
-    var nextRow = 2;
-    for (var i = colB.length - 1; i >= 1; i--) {
-      if (colB[i][0] !== '') {
-        nextRow = i + 2;
-        break;
-      }
-    }
+    // No sample rows or pre-filled formulas: append after the last used row.
+    var nextRow = Math.max(sheet.getLastRow() + 1, 2);
 
     // 30 columns matching 'Youth Database' (Column D keeps the dynamic DATEDIF formula)
     var row = [
