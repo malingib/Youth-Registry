@@ -194,6 +194,8 @@ export const APPS_SCRIPT_CODE = `function doPost(e) {
     var data = JSON.parse(e.postData.contents);
     // Prevent submitted text from being interpreted as a spreadsheet formula.
     var safeText = function(value) {
+      // Preserve real Date objects so Sheets stores DOB as a date serial, not text.
+      if (value instanceof Date && !isNaN(value.getTime())) return value;
       var text = String(value == null ? '' : value);
       return /^[-=+@]/.test(text) ? "'" + text : text;
     };
@@ -205,7 +207,7 @@ export const APPS_SCRIPT_CODE = `function doPost(e) {
     var row = [
       data.timestamp || new Date().toISOString(),
       data.fullName || '',
-      data.dob || '',
+      data.dob ? new Date(data.dob + 'T00:00:00') : '',
       '', // Col D formula inserted right below
       data.gender || '',
       data.placeOfBirth || '',
