@@ -57,12 +57,17 @@ export async function fetchSpreadsheetInfo(
   };
 }
 
+function quoteSheetRange(sheetTitle: string, cells: string): string {
+  const safeTitle = sheetTitle.replace(/'/g, "''");
+  return `'${safeTitle}'!${cells}`;
+}
+
 export async function readRecordsFromSheet(
   spreadsheetId: string,
   sheetTitle: string,
   accessToken: string
 ): Promise<YouthRecord[]> {
-  const range = `${encodeURIComponent(sheetTitle)}!A2:AD`;
+  const range = encodeURIComponent(quoteSheetRange(sheetTitle, 'A2:AD'));
   const res = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}`,
     {
@@ -183,7 +188,7 @@ export async function appendRecordToSheet(
   record: YouthRecord,
   accessToken: string
 ): Promise<{ updatedRange: string; updatedRows: number }> {
-  const range = `${encodeURIComponent(sheetTitle)}!A:AD`;
+  const range = encodeURIComponent(quoteSheetRange(sheetTitle, 'A:AD'));
   const rowValues = formatRecordForSheet(record);
 
   const res = await fetch(
@@ -195,7 +200,7 @@ export async function appendRecordToSheet(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        range: `${sheetTitle}!A:AD`,
+        range: quoteSheetRange(sheetTitle, 'A:AD'),
         majorDimension: 'ROWS',
         values: [rowValues],
       }),
@@ -227,7 +232,7 @@ export async function updateRecordInSheet(
   if (!record.rowNumber || record.rowNumber < 2) {
     throw new Error('This record has no valid Google Sheets row. Sync the sheet and try again.');
   }
-  const range = `${encodeURIComponent(sheetTitle)}!A${record.rowNumber}:AD${record.rowNumber}`;
+  const range = encodeURIComponent(quoteSheetRange(sheetTitle, `A${record.rowNumber}:AD${record.rowNumber}`));
   const res = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}?valueInputOption=RAW`,
     {
@@ -281,7 +286,7 @@ async function getSheetId(spreadsheetId: string, sheetTitle: string, accessToken
 
 export async function createNewDatabaseSpreadsheet(
   accessToken: string,
-  initialRecords: YouthRecord[] = []
+  _initialRecords: YouthRecord[] = []
 ): Promise<SpreadsheetInfo> {
   // Step 1: Create Spreadsheet with 'Youth Database' sheet tab
   const createRes = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
@@ -332,23 +337,6 @@ export async function createNewDatabaseSpreadsheet(
     }
   );
 
-  // Step 3: Populate initial sample records if provided
-  if (initialRecords.length > 0) {
-    const dataRows = initialRecords.map((r) => formatRecordForSheet(r));
-    await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/'Youth Database'!A2:AD:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          values: dataRows,
-        }),
-      }
-    );
-  }
 
   return {
     id: spreadsheetId,
