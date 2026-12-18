@@ -82,40 +82,29 @@ export const SheetSyncModal: React.FC<SheetSyncModalProps> = ({
           .catch(() => setSheetInfo(null));
       }
     }
-  }, [isOpen, spreadsheetId, sheetTitle, webhookUrl, accessToken]);
+    if (currentUser && accessToken) {
+      setFeedback({
+        text: `Signed in as ${currentUser.email || 'your Google account'}. Google Sheets access granted!`,
+        tone: 'success',
+      });
+    }
+  }, [isOpen, spreadsheetId, sheetTitle, webhookUrl, accessToken, currentUser]);
 
   if (!isOpen) return null;
 
   const handleSignIn = async () => {
     setIsSigningIn(true);
-    setFeedback(null);
+    setFeedback({ text: 'Redirecting to Google sign-in…', tone: 'neutral' });
     try {
-      const res = await googleSignIn();
-      if (res?.accessToken) {
-        setFeedback({
-          text: `Signed in as ${res.user.email}. Google Sheets access granted!`,
-          tone: 'success',
-        });
-        if (sheetInput) {
-          const id = extractSpreadsheetId(sheetInput);
-          if (id) {
-            const info = await fetchSpreadsheetInfo(id, res.accessToken);
-            setSheetInfo(info);
-            const targetTab = info.sheets.includes('Youth Database')
-              ? 'Youth Database'
-              : info.sheets[0] || 'Sheet1';
-            setActiveSheetTab(targetTab);
-            onSaveSpreadsheetConfig(id, targetTab);
-          }
-        }
-      }
+      // Redirect-based OAuth returns after navigation; the auth listener in App
+      // supplies the user and Sheets access token when the browser comes back.
+      await googleSignIn();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setFeedback({
         text: `Sign-in failed: ${msg}`,
         tone: 'error',
       });
-    } finally {
       setIsSigningIn(false);
     }
   };
